@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTML Editor PWA</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#333333">
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        header { background: #333; color: white; padding: 10px 20px; display: flex; gap: 10px; align-items: center;}
+        header h2 { margin: 0; font-size: 16px; margin-right: auto; }
+        button { padding: 8px 16px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 4px; font-weight: bold; }
+        button:hover { background: #0056b3; }
+        main { display: flex; flex: 1; overflow: hidden; }
+        textarea { flex: 1; padding: 15px; font-family: monospace; font-size: 14px; border: none; border-right: 2px solid #ccc; resize: none; background: #f8f9fa; color: #333; }
+        iframe { flex: 1; border: none; background: #fff; }
+    </style>
+</head>
+<body>
+    <header>
+        <h2>📝 HTML Editor</h2>
+        <button id="btnNew">File Baru</button>
+        <button id="btnOpen">Buka File</button>
+        <button id="btnSave">Simpan</button>
+    </header>
+    <main>
+        <textarea id="editor" placeholder="Ketik kode HTML kamu di sini..."></textarea>
+        <iframe id="preview"></iframe>
+    </main>
+
+    <script>
+        // Mendaftarkan Service Worker untuk PWA (Offline Support)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').then(() => console.log('Service Worker aktif.'));
+        }
+
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        let fileHandle;
+
+        // Fungsi Live Preview
+        editor.addEventListener('input', () => {
+            const blob = new Blob([editor.value], { type: 'text/html' });
+            preview.src = URL.createObjectURL(blob);
+        });
+
+        // Tombol File Baru
+        document.getElementById('btnNew').addEventListener('click', () => {
+            editor.value = '<!DOCTYPE html>\n<html lang="id">\n<head>\n  <title>Dokumen Baru</title>\n</head>\n<body>\n  <h1>Halo Dunia!</h1>\n</body>\n</html>';
+            editor.dispatchEvent(new Event('input')); // Update preview
+            fileHandle = null; // Reset file yang sedang dibuka
+        });
+
+        // Tombol Buka File (File System Access API)
+        document.getElementById('btnOpen').addEventListener('click', async () => {
+            try {
+                [fileHandle] = await window.showOpenFilePicker({
+                    types: [{ description: 'File HTML', accept: {'text/html': ['.html']} }]
+                });
+                const file = await fileHandle.getFile();
+                const contents = await file.text();
+                editor.value = contents;
+                editor.dispatchEvent(new Event('input')); // Update preview
+            } catch (err) {
+                console.log('Batal membuka file atau terjadi error:', err);
+            }
+        });
+
+        // Tombol Simpan (File System Access API)
+        document.getElementById('btnSave').addEventListener('click', async () => {
+            try {
+                if (!fileHandle) {
+                    // Jika file baru, minta lokasi penyimpanan
+                    fileHandle = await window.showSaveFilePicker({
+                        types: [{ description: 'File HTML', accept: {'text/html': ['.html']} }],
+                        suggestedName: 'index.html'
+                    });
+                }
+                // Tulis isi textarea ke file
+                const writable = await fileHandle.createWritable();
+                await writable.write(editor.value);
+                await writable.close();
+                alert('✅ File berhasil disimpan!');
+            } catch (err) {
+                console.log('Batal menyimpan atau terjadi error:', err);
+            }
+        });
+    </script>
+</body>
+</html>
